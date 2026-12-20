@@ -1,0 +1,14 @@
+name: Refresh Discord badges
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  observe:
+    if: github.repository == 'COOLmanYT/profile-coolman'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Sample public presence without logging profile data
+        run: curl --fail --silent --show-error --max-time 30 --output /dev/null https://profile.coolmanyt.com/api/discord
