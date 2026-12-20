@@ -13,7 +13,7 @@ export const DISCORD_BADGE_DEFAULTS = siteConfig.providers.discord.badges
 // Left-to-right, then top-to-bottom in the supplied Discord profile screenshot.
 export const DISCORD_BADGE_ORDER = [
   'nitro', 'legend-gifting', 'quest', 'booster', 'hypesquad-brilliance', 'account-age',
-  'streaming', 'game-variety', 'game-time', 'last-meadow', 'orbs',
+  'game-time', 'streaming', 'game-variety', 'last-meadow', 'orbs',
 ]
 
 export function orderDiscordBadges<T extends { key: string }>(badges: T[]): T[] {
@@ -145,8 +145,10 @@ export function getDiscordAchievementBadges(id?: string, kv: Record<string, unkn
     const baseline = family.key === 'game-time' ? readProgress(kv.discord_game_time_baseline_hours)
       : family.key === 'game-variety' ? readProgress(kv.discord_games_played_minimum) : undefined
     const observed = readProgress(automatic)
-    const isEstimated = family.value == null && observed !== undefined
-      && (family.key === 'game-time' ? observed > 0 : observed > (baseline ?? 0))
+    const isEstimated = family.value == null && (
+      (family.key === 'game-time' && (observed ?? 0) > 0)
+      || (family.key === 'game-variety' && (observed ?? 0) > (baseline ?? 0))
+    )
     let progress = family.value == null ? observed ?? baseline : readProgress(family.value)
     if (progress !== undefined && family.value == null) {
       progress = family.key === 'game-time' ? (observed ?? 0) + (baseline ?? 0) : Math.max(progress, baseline ?? 0)
@@ -154,8 +156,10 @@ export function getDiscordAchievementBadges(id?: string, kv: Record<string, unkn
     if (progress === undefined || (family.key === 'game-variety' && !Number.isInteger(progress))) continue
     let level = -1
     family.milestones.forEach((milestone, index) => { if (progress >= milestone) level = index })
+    // A badge screenshot establishes a lower bound, not an exact lifetime total.
+    const minimum = family.value == null && (baseline ?? 0) > 0 && !isEstimated
     const unit = progress === 1 ? family.unit.replace('hours', 'hour') : family.unit
-    if (level >= 0) badges.push(makeBadge(family.key, family.name, family.tiers[level], `${isEstimated ? 'Estimated · ' : ''}${progress.toLocaleString('en', { maximumFractionDigits: 1 })} ${unit}`))
+    if (level >= 0) badges.push(makeBadge(family.key, family.name, family.tiers[level], `${isEstimated ? 'Estimated · ' : ''}${progress.toLocaleString('en', { maximumFractionDigits: 1 })}${minimum ? '+' : ''} ${unit}`))
   }
   if (kv.discord_last_meadow_badge === true || kv.discord_last_meadow_badge === 'true') {
     badges.push({ key: 'last-meadow', label: 'Last Meadow Online', details: 'Last Meadow Online event badge', iconUrl: '/discord-badges/last-meadow.png' })
